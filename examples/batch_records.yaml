@@ -1,0 +1,25 @@
+name: batch_records
+checks:
+  - rule: row_count
+    min: 1
+  - rule: not_null
+    column: batch_id
+  - rule: unique
+    column: batch_id
+  - rule: regex
+    column: batch_id
+    pattern: "B-\\d{5}"
+  - rule: not_null
+    column: product_code
+  - rule: in_set
+    column: status
+    values: [released, quarantine, rejected]
+  - rule: range
+    column: assay_pct
+    min: 90
+    max: 110
+    severity: warn
+  - rule: freshness
+    column: released_at
+    max_age_hours: 48
+    severity: warn
