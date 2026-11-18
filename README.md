@@ -46,6 +46,25 @@ checks:
     max_age_hours: 48
 ```
 
+### Draft a suite from a known-good table
+
+Writing the first suite is the slowest part of adopting gates on an existing table. `dqguard profile` looks at a sample you trust and proposes checks that the sample already satisfies:
+
+```bash
+dqguard profile last_good_load.csv -o suites/last_good_load.yaml
+```
+
+| Column looks like | Drafted checks |
+| --- | --- |
+| no nulls | `not_null` |
+| all values distinct (text or integer) | `unique` |
+| ISO timestamps | `freshness` (warn, `--freshness-hours`, default 48) |
+| numeric | `range` from observed min/max (warn) |
+| text with ≤ 20 distinct values | `in_set` |
+| text where every value has one shape | `regex`, e.g. `ORD-00017` → `[A-Z]{3}-\d{5}` |
+
+The draft describes the sample, not the business rules (a `range` learned from one week of data is a starting point, not a spec), so it is written with a header asking for review. The tests check both directions: a drafted suite passes on its own sample, and catches a new site code or a duplicated key injected afterwards.
+
 | Rule | Parameters | Fails when |
 | --- | --- | --- |
 | `not_null` | `column` | any value is null |
@@ -98,7 +117,7 @@ def positive_qty(df, column):
 - [ ] Cross-table checks (referential integrity between two files)
 - [ ] BigQuery source (`bq://project.dataset.table`)
 - [ ] Optional LLM-written incident summary for failed runs
-- [ ] Profile a table and draft a starter suite
+- [x] Profile a table and draft a starter suite (`dqguard profile`)
 
 ## License
 
