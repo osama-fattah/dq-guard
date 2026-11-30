@@ -20,10 +20,11 @@ Suite: batch_records
   FAIL unique[batch_id]: 2 row(s) share a duplicated value
   FAIL regex[batch_id]: does not match /B-\d{5}/
   FAIL not_null[product_code]: 1 null value(s)
+  FAIL foreign_key[product_code]: 2 row(s) reference product_code values missing from products.csv: ['PRD-310']
   FAIL in_set[status]: values outside ['released', 'quarantine', 'rejected']
   WARN range[assay_pct]: outside [90, 110] or non-numeric
-  PASS freshness[released_at]: latest record is 23.4h old (limit 48h)
-Result: FAILED (4 error(s), 1 warning(s))
+  WARN freshness[released_at]: latest record is 331.8h old (limit 48h)
+Result: FAILED (5 error(s), 2 warning(s))
 ```
 
 ## Writing a suite
@@ -74,6 +75,24 @@ The draft describes the sample, not the business rules (a `range` learned from o
 | `regex` | `column`, `pattern` | a value doesn't fully match the pattern |
 | `row_count` | `min`, `max` | the table is empty or unexpectedly large |
 | `freshness` | `column`, `max_age_hours` | the newest timestamp is too old |
+| `foreign_key` | `column`, `ref`, `ref_column` | a value has no match in the reference table |
+
+### Cross-table checks
+
+Orphaned keys are one of the most common silent failures in batch loads: a fact table arrives before its dimension, or a code is retired upstream but still used downstream. Every row still looks valid on its own, so single-table checks pass. `foreign_key` checks every non-null value against a reference table:
+
+```yaml
+  - rule: foreign_key
+    column: product_code
+    ref: products.csv        # CSV, Parquet or JSON; relative to the suite file
+    ref_column: product_code # optional, defaults to `column`
+```
+
+- **Paths are relative to the suite**, so a suite and its reference data can live together in the DAG folder and run from any working directory.
+- **Each reference file is read once per run**, even if several checks use it.
+- **Key types are aligned.** CSV inference often reads the same key as `24008` in one file and `"24008"` in another. Numeric keys on both sides compare as numbers; anything else compares as trimmed text, so a type mismatch doesn't show up as thousands of false orphans.
+- **Nulls are skipped.** Pair the check with `not_null` if the key is mandatory, so the two problems are reported separately.
+- A missing reference file is reported as a failed check, not a crash.
 
 A check that cannot run (for example, a missing column) is reported as a failure rather than crashing the run, so one schema change produces one clear message.
 
@@ -114,7 +133,7 @@ def positive_qty(df, column):
 
 ## Roadmap
 
-- [ ] Cross-table checks (referential integrity between two files)
+- [x] Cross-table checks (`foreign_key` against a reference table)
 - [ ] BigQuery source (`bq://project.dataset.table`)
 - [ ] Optional LLM-written incident summary for failed runs
 - [x] Profile a table and draft a starter suite (`dqguard profile`)
