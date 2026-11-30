@@ -1,0 +1,5 @@
+product_code,product_name,dosage_form,registered
+PRD-101,Paracetamol 500 mg,tablet,true
+PRD-205,Amoxicillin 250 mg,capsule,true
+PRD-412,Cetirizine 10 mg,tablet,true
+PRD-518,Ondansetron 4 mg,injection,true

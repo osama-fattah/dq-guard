@@ -11,6 +11,9 @@ checks:
     pattern: "B-\\d{5}"
   - rule: not_null
     column: product_code
+  - rule: foreign_key        # every batch must be for a product in the master list
+    column: product_code
+    ref: products.csv
   - rule: in_set
     column: status
     values: [released, quarantine, rejected]

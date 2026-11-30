@@ -123,3 +123,43 @@ def freshness(df: pd.DataFrame, column: str, max_age_hours: float, now: datetime
         "freshness", column, ok, 0 if ok else 1, len(df),
         detail=f"latest record is {age_h:.1f}h old (limit {max_age_hours}h)",
     )
+
+
+def _comparable(values: pd.Series, other: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Align key types across two tables.
+
+    CSV type inference often reads the same key as int in one file and str in
+    another (``24008`` vs ``"24008"``). Numeric keys on both sides are compared
+    as numbers; anything else is compared as stripped strings.
+    """
+    if pd.api.types.is_numeric_dtype(values) and pd.api.types.is_numeric_dtype(other):
+        return values, other
+    return values.astype(str).str.strip(), other.astype(str).str.strip()
+
+
+@register("foreign_key")
+def foreign_key(
+    df: pd.DataFrame,
+    column: str,
+    ref: pd.DataFrame,
+    ref_column: str | None = None,
+    ref_name: str = "reference table",
+) -> CheckResult:
+    """Every non-null value in ``column`` must exist in ``ref[ref_column]``.
+
+    In a suite, ``ref`` is a path to the reference table (resolved relative to
+    the suite file); the runner loads it once per run and passes the frame in.
+    """
+    _require_column(df, column)
+    ref_column = ref_column or column
+    if ref_column not in ref.columns:
+        raise KeyError(f"column '{ref_column}' not found in {ref_name}; available: {list(ref.columns)}")
+    present = df[column].notna()
+    keys, ref_keys = _comparable(df.loc[present, column], ref[ref_column].dropna())
+    bad = pd.Series(False, index=df.index)
+    bad.loc[present] = ~keys.isin(set(ref_keys))
+    orphans = sorted(set(df.loc[bad, column].astype(str)))
+    detail = f"{int(bad.sum())} row(s) reference {ref_column} values missing from {ref_name}"
+    if orphans:
+        detail += f": {orphans[:5]}"
+    return _from_mask("foreign_key", df, column, bad, detail)
